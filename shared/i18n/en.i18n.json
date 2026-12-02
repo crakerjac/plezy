@@ -2872,5 +2872,22 @@
       "nextSubtitles": "Next subtitle track",
       "nextAudio": "Next audio track"
     }
+  },
+  "plexSyncer": {
+    "scan": "Scan PlexSyncer folder",
+    "scanning": "Scanning PlexSyncer folder…",
+    "updated": "PlexSyncer folder updated. Tap the folder button to import.",
+    "noSafFolder": "No custom download folder is set. Set one in Settings → Downloads first.",
+    "folderNotFound": "No PlexSyncer folder in the download folder. Make sure rclone or Round Sync has finished transferring files.",
+    "manifestUnreadable": "Couldn't read PlexSyncer/_plezy_meta/manifest.json. Make sure the sync folder has been transferred to this device.",
+    "manifestInvalid": "manifest.json isn't valid.",
+    "noServerId": "manifest.json is missing serverId.",
+    "noProfile": "No active profile to import into.",
+    "failed": "The PlexSyncer scan failed.",
+    "upToDate": "Everything is up to date.",
+    "added": { "one": "${n} item added.", "other": "${n} items added." },
+    "alreadyPresent": { "one": "${n} already present.", "other": "${n} already present." },
+    "removed": { "one": "${n} item removed.", "other": "${n} items removed." },
+    "notOnDevice": { "one": "${n} file not on the device yet.", "other": "${n} files not on the device yet." }
   }
 }

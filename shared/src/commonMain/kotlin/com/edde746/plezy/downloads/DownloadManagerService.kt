@@ -1,5 +1,6 @@
 package com.edde746.plezy.downloads
 
+import com.edde746.plezy.plexsyncer.PlexSyncerImporter
 import com.edde746.plezy.backend.BackendCache
 import com.edde746.plezy.backend.DownloadArtworkSpec
 import com.edde746.plezy.backend.DownloadResolution
@@ -2120,6 +2121,11 @@ class DownloadManagerService internal constructor(
     internal suspend fun getAllDownloads(): List<Downloaded_media> = database.getAllDownloads()
 
     internal suspend fun getDownloadedMedia(globalKey: String): Downloaded_media? = database.getDownloadedMedia(globalKey)
+
+    /** PlexSyncer fork: registers PlexSyncer's synced files as completed downloads (see plexsyncer/PlexSyncer.kt). */
+    internal val plexSyncer: PlexSyncerImporter by lazy {
+        PlexSyncerImporter(database, storage, safStorage, settings, metadata.cacheFor(BackendKind.PLEX).store)
+    }
 
     /** Pins a parent item's metadata (show, season) for offline display. */
     suspend fun saveMetadata(metadata: MediaItem, client: MediaBackend) {
