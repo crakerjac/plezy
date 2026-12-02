@@ -49,3 +49,7 @@ server/Caddyfile
 
 # Python bytecode from the test scripts
 __pycache__/
+
+# PlexSyncer fork: local working files
+migrate_working_dir/
+*.orig
