@@ -92,14 +92,13 @@ data class PlexSyncerSummary(
 
 /**
  * The offline half of an import: the rows and cache entries [PlexSyncerImporter.import] wrote. [importedKeys] are the
- * global keys it registered (to enrich from the server while it's reachable), [staleKeys] the PlexSyncer downloads the
+ * global keys it registered (to refetch from the server while it's reachable), [staleKeys] the PlexSyncer downloads the
  * manifest no longer lists (PlexSyncer rotated them out), for the caller to delete as the user would.
  */
 internal data class PlexSyncerImport(
     val summary: PlexSyncerSummary,
     val serverId: ServerId? = null,
     val importedKeys: List<String> = emptyList(),
-    val showKeys: Set<String> = emptySet(),
     val staleKeys: List<String> = emptyList(),
 )
 
@@ -142,7 +141,6 @@ internal class PlexSyncerImporter(
         val manifestKeys = HashSet<String>()
         val stubbed = HashSet<String>()
         val imported = mutableListOf<String>()
-        val showKeys = linkedSetOf<String>()
         var skipped = 0
         var missing = 0
 
@@ -171,7 +169,6 @@ internal class PlexSyncerImporter(
             if (isEpisode) {
                 item.grandparentRatingKey?.takeIf { it.isNotEmpty() && stubbed.add(it) }?.let { showKey ->
                     pin(scope, showKey, showJson(manifest, item, showKey))
-                    showKeys += buildGlobalKey(serverId, showKey)
                 }
                 item.parentRatingKey?.takeIf { it.isNotEmpty() && stubbed.add(it) }?.let { seasonKey ->
                     pin(scope, seasonKey, seasonJson(manifest, item, seasonKey))
@@ -212,7 +209,6 @@ internal class PlexSyncerImporter(
             PlexSyncerSummary(imported = imported.size, skipped = skipped, missing = missing),
             serverId,
             imported,
-            showKeys,
             stale,
         )
     }
