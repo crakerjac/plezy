@@ -162,6 +162,8 @@ class DownloadsScreenActions(
     val clearLibraryFilter: (DownloadsTab) -> Unit = {},
     val bannerAction: () -> Unit = {},
     val messageShown: () -> Unit = {},
+    /** PlexSyncer fork: scan the PlexSyncer folder. */
+    val scanPlexSyncer: () -> Unit = {},
 )
 
 /**
@@ -197,6 +199,7 @@ fun DownloadsScreen(
             clearLibraryFilter = { tab -> store.options[tab]?.clearLibraryFilter() },
             bannerAction = store::showBackgroundDetails,
             messageShown = store::messageShown,
+            scanPlexSyncer = store::scanPlexSyncer,
         )
     }
     DownloadsContentView(state, store::card, store::artworkOf, { tab -> store.options[tab] }, actions, modifier)
@@ -317,6 +320,16 @@ fun DownloadsContentView(
 private fun BarActions(state: DownloadsUiState, actions: DownloadsScreenActions, memory: FocusMemory) {
     if (state.retryFailed) HeaderAction(PlezyIcons.Refresh, state.retryFailedLabel, actions.retryFailed, "downloads.retryFailed", Modifier.rememberFocus(memory, "retryFailed"))
     HeaderAction(PlezyIcons.Sync, state.syncRulesLabel, actions.syncRules, "downloads.syncRules", Modifier.rememberFocus(memory, "syncRules"))
+    // PlexSyncer fork: Scan PlexSyncer folder; its label says when a scan runs, and a press then does nothing.
+    if (state.plexSyncer) {
+        HeaderAction(
+            if (state.plexSyncerScanning) PlezyIcons.Schedule else PlezyIcons.Folder,
+            state.plexSyncerLabel,
+            actions.scanPlexSyncer,
+            "downloads.plexSyncer",
+            Modifier.rememberFocus(memory, "plexSyncer"),
+        )
+    }
 }
 
 private fun tabFocusKey(tab: DownloadsTab) = "tab/${tab.name}"
