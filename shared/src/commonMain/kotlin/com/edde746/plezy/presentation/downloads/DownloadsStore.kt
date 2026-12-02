@@ -1,5 +1,7 @@
 package com.edde746.plezy.presentation.downloads
 
+import com.edde746.plezy.log.Log
+import com.edde746.plezy.plexsyncer.PlexSyncerSummary
 import com.edde746.plezy.backend.MediaBackend
 import com.edde746.plezy.data.downloads.DownloadedMediaStatus
 import com.edde746.plezy.downloads.BackgroundWorkStatus
@@ -86,12 +88,16 @@ data class DownloadsUiState(
     val banner: BackgroundWarningBanner? = null,
     val libraryFilterValues: List<MediaFilterValue> = emptyList(),
     val message: DownloadFeedback? = null,
+    /** PlexSyncer fork: whether the app bar offers Scan PlexSyncer folder, and whether a scan is running. */
+    val plexSyncer: Boolean = false,
+    val plexSyncerScanning: Boolean = false,
 ) {
     val title: String get() = T.downloads.title
     val emptyTree: String get() = T.downloads.noDownloadsTree
     val retryFailedLabel: String get() = T.downloads.retryFailed
     val syncRulesLabel: String get() = T.downloads.activeSyncRules
     val optionsLabel: String get() = T.downloads.options
+    val plexSyncerLabel: String get() = if (plexSyncerScanning) T.plexSyncer.scanning else T.plexSyncer.scan
 }
 
 /**
@@ -130,6 +136,7 @@ class DownloadsStore(
     private var selected = DownloadsTab.MANAGE
     private var expanded = emptySet<String>()
     private var message: DownloadFeedback? = null
+    private var plexSyncerScanning = false
 
     private val mutableState = MutableStateFlow(DownloadsUiState())
     val state: StateFlow<DownloadsUiState> = mutableState.asStateFlow()
@@ -141,6 +148,30 @@ class DownloadsStore(
         }
         scope.launch {
             merge(*options.values.map { it.state }.toTypedArray()).collect { publish() }
+        }
+        // PlexSyncer fork: say so when a newer manifest arrived since the last scan; the user picks when to import.
+        if (controller.plexSyncerAvailable) scope.launch {
+            if (controller.plexSyncerHasUpdate() && message == null) show(DownloadFeedback(T.plexSyncer.updated, isError = false))
+        }
+    }
+
+    /** PlexSyncer fork: the app bar's Scan PlexSyncer folder; ignored while a scan runs. */
+    fun scanPlexSyncer() {
+        if (plexSyncerScanning) return
+        plexSyncerScanning = true
+        publish()
+        scope.launch {
+            val summary = try {
+                controller.importPlexSyncer(clientFor)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("DownloadsStore", e) { "PlexSyncer scan failed" }
+                PlexSyncerSummary(error = T.plexSyncer.failed)
+            } finally {
+                plexSyncerScanning = false
+            }
+            show(DownloadFeedback(summary.message, summary.isError))
         }
     }
 
@@ -275,6 +306,8 @@ class DownloadsStore(
             banner = warning.banner(diagnostics.value, pending),
             libraryFilterValues = libraryFilterValues(controller.downloadedLibraries) { serverNameOf(it) ?: it },
             message = message,
+            plexSyncer = controller.plexSyncerAvailable,
+            plexSyncerScanning = plexSyncerScanning,
         )
     }
 
