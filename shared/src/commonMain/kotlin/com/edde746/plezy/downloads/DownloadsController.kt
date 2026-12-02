@@ -1386,8 +1386,9 @@ class DownloadsController internal constructor(
 
     /**
      * Imports PlexSyncer's manifest for the active profile ([com.edde746.plezy.plexsyncer.PlexSyncerImporter]), deletes
-     * the PlexSyncer downloads it no longer lists, then, while the server is reachable ([clientFor]), fills the new
-     * items' full metadata and artwork from it; offline they show with the manifest's metadata until a later scan.
+     * the PlexSyncer downloads it no longer lists, then, while the server is reachable ([clientFor]), replaces the new
+     * items' metadata with the server's and repairs missing artwork; offline they show with the manifest's metadata
+     * until a scan with the server reachable.
      */
     suspend fun importPlexSyncer(clientFor: (serverId: String) -> MediaBackend?): PlexSyncerSummary {
         val profileId = activeProfileId
@@ -1410,22 +1411,24 @@ class DownloadsController internal constructor(
                 Log.w(TAG, e) { "PlexSyncer: failed to remove stale $key" }
             }
         }
+        // Online: replace the manifest's metadata with the server's, then let the artwork repair save artwork for it
+        // (and the seasons' and shows') as it does for Plezy's own downloads. The manifest's artwork paths lack the
+        // timestamp Plex gives them, so artwork saved under those would never be found once the server's metadata is in.
         val serverId = result.serverId
-        val client = serverId?.let { clientFor(it.value) }
-        if (client != null && generation == profileGeneration) {
-            for (key in result.importedKeys + result.showKeys) {
+        if (serverId != null && clientFor(serverId.value) != null && generation == profileGeneration) {
+            for (key in result.importedKeys) {
                 if (generation != profileGeneration) break
                 val itemId = parseGlobalKey(key)?.second ?: continue
                 try {
-                    val item = manager.lookupMetadata(serverId, itemId, preferActiveScope = true, activeProfileId = profileId) ?: continue
-                    if (key in result.importedKeys) manager.saveMetadata(item, client)
-                    manager.downloadArtworkForMetadata(item, client)
+                    manager.fetchAndPinMetadata(serverId, itemId, preferActiveScope = true, activeProfileId = profileId)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Log.w(TAG, e) { "PlexSyncer: couldn't fill $key from the server" }
+                    Log.w(TAG, e) { "PlexSyncer: couldn't fetch $key from the server" }
                 }
             }
+            // Every completed download, so items imported by an earlier scan get theirs too.
+            manager.repairMissingArtworkForDownloads()
             refresh()
         }
         notifyChanged()
