@@ -17,6 +17,30 @@ A modern client for Plex, Jellyfin, and Emby on desktop, mobile, and TV. Built w
   <img src=".github/readme/readme-showcase.webp" alt="Plezy mobile screenshots" width="900" />
 </p>
 
+---
+
+## PlexSyncer Integration (This Fork)
+
+This fork adds integration with [PlexSyncer](https://github.com/crakerjac/PlexSyncer), a tool that automates offline media sync from a Plex Media Server to Android via hard links and rclone.
+
+### What's Added
+
+A **Scan PlexSyncer folder** button (folder icon) in the Downloads screen reads the `manifest.json` file produced by PlexSyncer and registers all synced files as completed downloads, with artwork, metadata, and offline playback support. When PlexSyncer rotates out watched content, the next scan removes it. Opening Downloads tells you when PlexSyncer has delivered a newer manifest.
+
+All changes are isolated and marked `PlexSyncer fork` in the code. No database schema changes. Android only.
+
+### Setup
+
+1. Install the [PlexSyncer](https://github.com/crakerjac/PlexSyncer) server-side tools
+2. In Plezy → Settings → Downloads, set a custom download folder (e.g. `/Plezy/`)
+3. Configure rclone / [Round Sync](https://github.com/roundsync/roundsync) to sync your PlexSyncer slot to: `{custom download folder}/PlexSyncer/` (e.g. `/Plezy/PlexSyncer/`)
+4. After rclone completes a transfer, tap the folder button in the Downloads tab
+
+---
+
+> ⚠️ The builds below are the **official Plezy releases** and do **not include PlexSyncer integration from this fork**.
+> To use PlexSyncer features, build this fork from source (see [Building from Source](#building-from-source)) or download the latest release from this repository.
+
 ## Download
 
 <a href='https://apps.apple.com/app/apple-store/id6754315964?pt=128238902&ct=GitHub&mt=8'><img height='60' alt='Download on the App Store' src='./.github/readme/app-store-badge.png'/></a>
