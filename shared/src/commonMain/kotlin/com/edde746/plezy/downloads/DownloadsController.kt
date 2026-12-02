@@ -1,5 +1,6 @@
 package com.edde746.plezy.downloads
 
+import com.edde746.plezy.plexsyncer.PlexSyncerSummary
 import com.edde746.plezy.app.NotificationPermission
 import com.edde746.plezy.backend.BackendCache
 import com.edde746.plezy.backend.MediaBackend
@@ -1416,6 +1417,64 @@ class DownloadsController internal constructor(
 
     /** Deletes a download, or every owned download below a show, season, album or artist. */
     suspend fun deleteDownload(globalKey: String) = deleteDownload(globalKey, notify = true, generation = profileGeneration)
+
+    // region PlexSyncer fork
+
+    /** Whether this platform can scan a PlexSyncer folder (a SAF download folder: Android). */
+    val plexSyncerAvailable: Boolean get() = manager.plexSyncer.isAvailable
+
+    /** Whether PlexSyncer's manifest changed since the last import; false when there's none to read. */
+    suspend fun plexSyncerHasUpdate(): Boolean = manager.plexSyncer.hasUpdate()
+
+    /**
+     * Imports PlexSyncer's manifest for the active profile ([com.edde746.plezy.plexsyncer.PlexSyncerImporter]), deletes
+     * the PlexSyncer downloads it no longer lists, then, while the server is reachable ([clientFor]), fills the new
+     * items' full metadata and artwork from it; offline they show with the manifest's metadata until a later scan.
+     */
+    suspend fun importPlexSyncer(clientFor: (serverId: String) -> MediaBackend?): PlexSyncerSummary {
+        val profileId = activeProfileId
+            ?: return PlexSyncerSummary(error = T.plexSyncer.noProfile)
+        val generation = profileGeneration
+        val result = manager.plexSyncer.import(profileId)
+        if (result.summary.isError) return result.summary
+        // The rows are this profile's now; load them so the deletions below and the screen see them.
+        refresh()
+        var pruned = 0
+        for (key in result.staleKeys) {
+            if (generation != profileGeneration) break
+            if (key !in ownedDownloadKeys) continue
+            try {
+                deleteDownload(key, notify = true, generation = generation)
+                pruned++
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, e) { "PlexSyncer: failed to remove stale $key" }
+            }
+        }
+        val serverId = result.serverId
+        val client = serverId?.let { clientFor(it.value) }
+        if (client != null && generation == profileGeneration) {
+            for (key in result.importedKeys + result.showKeys) {
+                if (generation != profileGeneration) break
+                val itemId = parseGlobalKey(key)?.second ?: continue
+                try {
+                    val item = manager.lookupMetadata(serverId, itemId, preferActiveScope = true, activeProfileId = profileId) ?: continue
+                    if (key in result.importedKeys) manager.saveMetadata(item, client)
+                    manager.downloadArtworkForMetadata(item, client)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, e) { "PlexSyncer: couldn't fill $key from the server" }
+                }
+            }
+            refresh()
+        }
+        notifyChanged()
+        return result.summary.copy(pruned = pruned)
+    }
+
+    // endregion
 
     /** Deletes every downloaded title of the collection folder [collectionGlobalKey]. */
     suspend fun deleteCollectionDownloads(collectionGlobalKey: String) {

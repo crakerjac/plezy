@@ -230,6 +230,37 @@ internal class DownloadLibraryRepository(private val db: Db) {
         db.write { q.downloadedMediaQueries.setThumbPath(thumbPath, globalKey) }
     }
 
+    /**
+     * PlexSyncer fork: records a file synced onto the device by another tool as a completed download of [profileId], in
+     * one transaction; never queued. A row already at [globalKey] is left alone (false).
+     */
+    suspend fun insertCompletedExternalDownload(
+        serverId: String,
+        clientScopeId: String?,
+        ratingKey: String,
+        globalKey: String,
+        type: String,
+        parentRatingKey: String?,
+        grandparentRatingKey: String?,
+        videoFilePath: String,
+        sizeBytes: Long,
+        safRootUri: String?,
+        thumbPath: String?,
+        profileId: String,
+        backendId: String,
+    ): Boolean = db.write {
+        val m = q.downloadedMediaQueries
+        if (m.selectMedia(globalKey).executeAsOneOrNull() != null) return@write false
+        m.insertQueuedMedia(serverId, clientScopeId, ratingKey, globalKey, type, parentRatingKey, grandparentRatingKey, null, null, 0L, null, null)
+        m.setStatus(DownloadedMediaStatus.COMPLETED.code, globalKey)
+        m.setProgress(100L, sizeBytes, sizeBytes, globalKey)
+        m.setVideoFilePathDownloaded(videoFilePath, now(), globalKey)
+        m.setSafRoot(safRootUri, globalKey)
+        m.setThumbPath(thumbPath, globalKey)
+        claim(profileId, globalKey, backendId, clientScopeId)
+        true
+    }
+
     suspend fun updateDownloadError(globalKey: String, errorMessage: String) {
         db.write { q.downloadedMediaQueries.recordError(errorMessage, globalKey) }
     }
