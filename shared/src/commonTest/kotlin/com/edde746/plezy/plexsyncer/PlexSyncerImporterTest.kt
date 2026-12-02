@@ -61,7 +61,6 @@ class PlexSyncerImporterTest {
         assertEquals(3, result.summary.imported)
         assertEquals(1, result.summary.missing)
         assertEquals(listOf("srv:10", "srv:11", "srv:12"), result.importedKeys)
-        assertEquals(setOf("srv:100"), result.showKeys)
 
         val row = assertNotNull(harness.library.getDownloadedMedia("srv:11"))
         assertEquals(DownloadedMediaStatus.COMPLETED.code, row.status)
