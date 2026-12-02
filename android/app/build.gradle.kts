@@ -66,7 +66,7 @@ android {
         minSdk = 25
         targetSdk = 36
         versionCode = if (amazon) build + 3000 else build
-        versionName = project.extra["plezy.version"] as String
+        versionName = (project.extra["plezy.version"] as String) + "-PlexSyncer" // PlexSyncer fork: marks this fork's builds
         // BuildFlavor's name (settings.gradle.kts): the release workflow builds the Play bundle with
         // -Pplezy.flavor=store, Amazon's APK with -Pplezy.flavor=amazon and the GitHub release's APKs as sideloaded,
         // the default.
